@@ -1604,7 +1604,7 @@ th {
     </div>
   </div>
 </main>
-<script src="double_dragon_data.js?v=1797583449694"></script>
+<script src="double_dragon_data.js?v=1797583744994"></script>
 <script>
 const DATA = window.DASHBOARD_DATA;
 if (typeof DATA === 'undefined' || !DATA) {
@@ -1822,6 +1822,7 @@ function renderSummary(elId, plat) {
   const dailyRetShow = last.daily_ret;
   const cumPnlShow = last.cum_pnl;
   const cumRetShow = last.cum_return;
+  const contribution = sleeveContributions(days).at(-1) || {};
   const snapTag = last.is_live ? '实时' : (last.is_snapshot ? '盘前快照' : '收盘');
   const epoch = last.strategy_start_date
     ? String(last.strategy_start_date).replace(/(\d{4})(\d{2})(\d{2})/, '$1-$2-$3')
@@ -1883,7 +1884,7 @@ function renderSummary(elId, plat) {
           <div class="dragon-value">${fmtMoneyPlain(d1.mv)}</div>
           <div class="dragon-lines">
             <div class="${clsDelta(d1.daily_pnl)}">日盈亏 ${fmtMoney(d1.daily_pnl)}</div>
-            <div class="${clsDelta(d1.cum_pnl)}">累计 ${fmtMoney(d1.cum_pnl)} <span class="${clsDelta(d1.cum_return)}">${fmtPct(d1.cum_return)}</span></div>
+            <div class="${clsDelta(d1.cum_pnl)}">累计 ${fmtMoney(d1.cum_pnl)} · 贡献 <span class="${clsDelta(contribution.dragon1)}">${fmtPct(contribution.dragon1)}</span></div>
           </div>
         </div>
         <div class="summary-dragon d2">
@@ -1891,7 +1892,7 @@ function renderSummary(elId, plat) {
           <div class="dragon-value">${fmtMoneyPlain(d2.mv)}</div>
           <div class="dragon-lines">
             <div class="${clsDelta(d2.daily_pnl)}">日盈亏 ${fmtMoney(d2.daily_pnl)}</div>
-            <div class="${clsDelta(d2.cum_pnl)}">累计 ${fmtMoney(d2.cum_pnl)} <span class="${clsDelta(d2.cum_return)}">${fmtPct(d2.cum_return)}</span></div>
+            <div class="${clsDelta(d2.cum_pnl)}">累计 ${fmtMoney(d2.cum_pnl)} · 贡献 <span class="${clsDelta(contribution.dragon2)}">${fmtPct(contribution.dragon2)}</span></div>
           </div>
         </div>
         ${hasD0 ? `
@@ -2023,23 +2024,47 @@ function asNum(v) {
   return Number(v);
 }
 
-function unitWealthFromDays(days) {
+function unitPerformanceFromDays(days) {
   let previous = null, wealth = 1;
   return (days || []).map(day => {
     const nav = asNum(day.nav);
     if (nav == null || !Number.isFinite(nav) || nav < 0) return null;
-    let rate;
-    if (previous == null) rate = nav / (asNum(day.total_invested) || nav) - 1;
+    let rate, base;
+    if (previous == null) {
+      base = asNum(day.total_invested) || nav;
+      rate = nav / base - 1;
+    }
     else {
       const invested = asNum(day.total_invested), prior = asNum(previous.total_invested);
       const flow = invested != null && prior != null ? invested - prior
         : Number(day.capital_inflow || 0) - Number(day.capital_outflow || 0);
-      rate = (nav - Number(previous.nav) - flow) / (Number(previous.nav) + Math.max(flow, 0));
+      base = Number(previous.nav) + Math.max(flow, 0);
+      rate = (nav - Number(previous.nav) - flow) / base;
     }
-    if (!Number.isFinite(rate)) return null;
+    if (!(base > 0) || !Number.isFinite(rate)) return null;
+    const contributionPerYuan = wealth / base;
     wealth *= 1 + rate;
     previous = day;
-    return wealth;
+    return { wealth, contributionPerYuan };
+  });
+}
+
+function unitWealthFromDays(days) {
+  return unitPerformanceFromDays(days).map(point => point?.wealth ?? null);
+}
+
+function sleeveContributions(days) {
+  // 每日按期初单位净值折算分项盈亏。新增本金只影响当日及以后的折算基数。
+  const points = unitPerformanceFromDays(days);
+  const totals = { dragon1: 0, dragon2: 0, dragon0: 0 };
+  return days.map((day, index) => {
+    const point = points[index];
+    if (!point) return null;
+    for (const key of Object.keys(totals)) {
+      const pnl = asNum(day.dragons?.[key]?.daily_pnl);
+      if (Number.isFinite(pnl)) totals[key] += pnl * point.contributionPerYuan;
+    }
+    return { ...totals };
   });
 }
 
@@ -2924,9 +2949,10 @@ function platformSeries(plat) {
   const d1pnl = fillForward(plat.days.map(d => ((d.dragons||{}).dragon1||{}).daily_pnl));
   const d2pnl = fillForward(plat.days.map(d => ((d.dragons||{}).dragon2||{}).daily_pnl));
   const d0pnl = fillForward(plat.days.map(d => ((d.dragons||{}).dragon0||{}).daily_pnl));
-  const d1ret = fillForward(plat.days.map(d => (((d.dragons||{}).dragon1||{}).cum_return ?? null)));
-  const d2ret = fillForward(plat.days.map(d => (((d.dragons||{}).dragon2||{}).cum_return ?? null)));
-  const d0ret = fillForward(plat.days.map(d => (((d.dragons||{}).dragon0||{}).cum_return ?? null)));
+  const contributions = sleeveContributions(plat.days);
+  const d1ret = contributions.map(row => row?.dragon1 ?? null);
+  const d2ret = contributions.map(row => row?.dragon2 ?? null);
+  const d0ret = contributions.map(row => row?.dragon0 ?? null);
   return { dates, d1mv, d2mv, d0mv, d1pnl, d2pnl, d0pnl, d1ret, d2ret, d0ret };
 }
 
@@ -3073,14 +3099,14 @@ function lineRet(plat, title) {
     yLabel: '%',
     yFmt: v => (v * 100).toFixed(2) + '%',
     valueFmt: v => (v >= 0 ? '+' : '') + (v * 100).toFixed(2) + '%',
-    caption: title + ' · 分项累计收益率（建仓日浮盈为0点；累计盈亏÷单龙本金）· 纵轴按数据自适应 · 悬停查看',
+    caption: title + ' · 各龙对账户累计收益率的贡献，按每日净盈亏计算，已剔除出入金· 纵轴按数据自适应 · 悬停查看',
     type: 'line',
     symmetric: true,
     adaptiveSymmetric: true,
     series: [
-      { name: '龙一累计收益', color: '#2563eb', values: s.d1ret },
-      { name: '龙二累计收益', color: '#ea580c', values: s.d2ret },
-      { name: '龙零累计收益', color: '#14b8a6', values: s.d0ret, hidden: true },
+      { name: '龙一累计贡献', color: '#2563eb', values: s.d1ret },
+      { name: '龙二累计贡献', color: '#ea580c', values: s.d2ret },
+      { name: '龙零累计贡献', color: '#14b8a6', values: s.d0ret, hidden: true },
     ],
   });
 }
