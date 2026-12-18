@@ -1604,7 +1604,7 @@ th {
     </div>
   </div>
 </main>
-<script src="double_dragon_data.js?v=1797582810874"></script>
+<script src="double_dragon_data.js?v=1797583449694"></script>
 <script>
 const DATA = window.DASHBOARD_DATA;
 if (typeof DATA === 'undefined' || !DATA) {
@@ -1841,19 +1841,13 @@ function renderSummary(elId, plat) {
   const valuation = last.valuation_adjustment || {};
   const valuationNote = Math.abs(Number(valuation.amount) || 0) > .02 || Math.abs(Number(valuation.daily_pnl) || 0) > .02
     ? `<p class="sub">券商与逐股行情估值待核对差额：${fmtMoney(valuation.amount || 0)}；今日变动 ${fmtMoney(valuation.daily_pnl || 0)}。账户总盈亏包含此项，尚未归入龙一或龙二。</p>` : '';
-  const flowNote = [
-    last.capital_inflow && !last.copayer_inflow ? ('已剔除入金 ' + fmtMoneyPlain(last.capital_inflow)) : '',
-    last.capital_inflow && last.copayer_inflow && last.capital_inflow > last.copayer_inflow
-      ? ('其他入金 ' + fmtMoneyPlain(last.capital_inflow - last.copayer_inflow)) : '',
+  const depItems = capitalChangeLabels(last);
+  const flowNote = depItems.length ? '' : [
+    last.capital_inflow ? ('入金 ' + fmtMoneyPlain(last.capital_inflow)) : '',
     last.capital_outflow ? ('出金 ' + fmtMoney(last.capital_outflow)) : '',
   ].filter(Boolean).join(' · ');
-  const copayerFoot = '';
-  const feeM = (last.fee_note || '').match(/交易损耗\(税\+佣\)\s*¥\s*([\d,]+)/);
+  const feeM = (last.fee_note || '').match(/交易损耗\(税\+佣\)\s*¥\s*([\d,]+(?:\.\d{1,2})?)/);
   const feeAmt = feeM ? feeM[1] : '';
-  const depItems = capitalChangeLabels(last);
-  const estimates = last.sleeve_settlement_applied && last.sleeve_settlement?.estimated;
-  const estimated = estimates && Number.isFinite(estimates.d1) && Number.isFinite(estimates.d2)
-    ? estimates.d1 + estimates.d2 : 0;
   el.innerHTML = `
     <h2>${plat.label}</h2>
     <p class="sub">账号 ${plat.account} · 数据源 ${plat.source} · 共 ${days.length} 条记录</p>
@@ -1921,7 +1915,6 @@ function renderSummary(elId, plat) {
       </div>` : ''}
       <div class="summary-foot summary-foot-end">
         ${feeAmt ? `<span class="foot-chip fee"><b>交易损耗(税+佣)</b><span class="foot-val">¥${feeAmt}</span></span>` : ''}
-        ${estimated > 0 ? `<span class="foot-chip fee"><b>当日暂估费用</b><span class="foot-val">¥${estimated.toFixed(2)}</span><span class="foot-sub">已计入分账，待回单</span></span>` : ''}
         ${last.passive_income_net != null && (last.passive_income_net != 0 || last.passive_income_count) ? `<span class="foot-chip passive"><b>股息红利(被动收入)</b><span class="foot-val">¥${fmtMoneyPlain(last.passive_income_net)}</span>${last.passive_income_count ? ` <span class="foot-sub">${last.passive_income_count}笔</span>` : ''}</span>` : ''}
       </div>
     </div>`;
