@@ -1604,7 +1604,7 @@ th {
     </div>
   </div>
 </main>
-<script src="double_dragon_data.js?v=1797582237512"></script>
+<script src="double_dragon_data.js?v=1797582684281"></script>
 <script>
 const DATA = window.DASHBOARD_DATA;
 if (typeof DATA === 'undefined' || !DATA) {
@@ -1789,6 +1789,20 @@ function renderCopayers() {
   }).join('');
 }
 
+function capitalChangeLabels(last) {
+  if (!Array.isArray(last.capital_changes)) {
+    const legacy = (last.fee_note || '').match(/入金[:\s]\s*(.+)$/);
+    return legacy ? legacy[1].split(/,\s*(?=\d{1,2}\/\d{1,2}\s)/).map(s => s.trim()).filter(s => s && !/[<>&]/.test(s)) : [];
+  }
+  return last.capital_changes.filter(r => r && typeof r.date === 'string' && /^\d{8}$/.test(r.date) && Number.isFinite(r.amount) && r.amount).map(r => {
+    const when = Number(r.date.slice(4,6)) + '/' + Number(r.date.slice(6));
+    const yuan = Math.abs(r.amount);
+    const exact = '¥' + yuan.toLocaleString('en-US', {minimumFractionDigits: 2, maximumFractionDigits: 2});
+    const text = yuan < 1000 ? exact : (yuan / 10000).toFixed(1) + '万' + (yuan % 1000 ? ' (' + exact + ')' : '');
+    return when + (r.amount < 0 ? ' -' : ' +') + text;
+  });
+}
+
 function renderSummary(elId, plat) {
   const days = plat.days || [];
   const last = days[days.length - 1];
@@ -1836,8 +1850,10 @@ function renderSummary(elId, plat) {
   const copayerFoot = '';
   const feeM = (last.fee_note || '').match(/交易损耗\(税\+佣\)\s*¥\s*([\d,]+)/);
   const feeAmt = feeM ? feeM[1] : '';
-  const depM = (last.fee_note || '').match(/入金:\s*(.+)$/);
-  const depItems = depM ? depM[1].split(/,\s*(?=\d{1,2}\/\d{1,2}\s)/).map(d => d.trim()).filter(Boolean) : [];
+  const depItems = capitalChangeLabels(last);
+  const estimates = last.sleeve_settlement_applied && last.sleeve_settlement?.estimated;
+  const estimated = estimates && Number.isFinite(estimates.d1) && Number.isFinite(estimates.d2)
+    ? estimates.d1 + estimates.d2 : 0;
   el.innerHTML = `
     <h2>${plat.label}</h2>
     <p class="sub">账号 ${plat.account} · 数据源 ${plat.source} · 共 ${days.length} 条记录</p>
@@ -1901,10 +1917,11 @@ function renderSummary(elId, plat) {
       </div>
       ${depItems.length ? `
       <div class="summary-foot summary-foot-mid">
-        <span class="foot-chip deposit"><b>入金</b>${depItems.map(d => `<span class="dep-tag">${d}</span>`).join('')}</span>
+        <span class="foot-chip deposit"><b>出入金</b>${depItems.map(d => `<span class="dep-tag">${d}</span>`).join('')}</span>
       </div>` : ''}
       <div class="summary-foot summary-foot-end">
         ${feeAmt ? `<span class="foot-chip fee"><b>交易损耗(税+佣)</b><span class="foot-val">¥${feeAmt}</span></span>` : ''}
+        ${estimated > 0 ? `<span class="foot-chip fee"><b>当日暂估费用</b><span class="foot-val">¥${estimated.toFixed(2)}</span><span class="foot-sub">已计入分账，待回单</span></span>` : ''}
         ${last.passive_income_net != null && (last.passive_income_net != 0 || last.passive_income_count) ? `<span class="foot-chip passive"><b>股息红利(被动收入)</b><span class="foot-val">¥${fmtMoneyPlain(last.passive_income_net)}</span>${last.passive_income_count ? ` <span class="foot-sub">${last.passive_income_count}笔</span>` : ''}</span>` : ''}
       </div>
     </div>`;
