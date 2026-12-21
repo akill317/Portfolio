@@ -182,6 +182,12 @@ header .header-status .status-dot {
   animation: status-pulse 2s ease-in-out infinite;
 }
 
+header .header-status.pending .status-dot {
+  background: #f6bd53;
+  box-shadow: none;
+  animation: none;
+}
+
 @keyframes status-pulse {
   0%, 100% { opacity: 1; }
   50% { opacity: 0.5; }
@@ -364,6 +370,13 @@ main {
   color: var(--text);
 }
 
+.summary-nav .nav-flow {
+  margin-top: var(--space-sm);
+  font-size: 13px;
+  color: var(--d1);
+  font-weight: 600;
+}
+
 .summary-nav .nav-breakdown {
   display: flex;
   flex-wrap: wrap;
@@ -492,6 +505,10 @@ main {
   line-height: 1.7;
   color: var(--muted);
 }
+.closing-gaps { margin-top: 8px; font-size: 12px; line-height: 1.7; color: var(--muted); }
+.closing-gaps summary { color: #975209; cursor: pointer; font-weight: 600; }
+.closing-gaps > div { padding: 6px 0; max-height: 12em; overflow: auto; overflow-wrap: anywhere; }
+.closing-gaps > div > div { padding: 4px 0; border-bottom: 1px solid var(--border-light); font-variant-numeric: tabular-nums; }
 .summary-foot-end { margin-top: 8px; padding-top: 8px; }
 .summary-foot-mid { margin-top: 8px; padding-top: 8px; }
 .foot-chip {
@@ -846,6 +863,7 @@ main {
 }
 
 .tabs-strip {
+  position: relative;
   display: flex;
   gap: var(--space-sm);
   flex: 1;
@@ -978,7 +996,6 @@ main {
 
 .hold-table {
   width: 100%;
-  table-layout: fixed;
   font-size: 11px;
   border-collapse: collapse;
 }
@@ -999,8 +1016,6 @@ main {
 
 .hold-table th, .hold-table td {
   padding: var(--space-sm) var(--space-xs);
-  overflow: hidden;
-  text-overflow: ellipsis;
   white-space: nowrap;
 }
 
@@ -1038,6 +1053,7 @@ main {
   font-weight: 600;
   overflow: hidden;
   text-overflow: ellipsis;
+  max-width: clamp(90px, 24vw, 152px);
 }
 
 .hold-table .col-name .code-hint {
@@ -1056,14 +1072,17 @@ main {
   vertical-align: middle;
 }
 
-.hold-table .col-name { width: 22%; }
-.hold-table .col-role { width: 9%; }
-.hold-table .col-px { width: 8%; }
-.hold-table .col-mv { width: 11%; }
-.hold-table .col-pct { width: 7%; }
-.hold-table .col-pnl { width: 11%; }
-.hold-table .col-dmv { width: 11%; }
-.hold-table .col-ret { width: 8%; }
+.hold-table .col-name {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  background: var(--card);
+  box-shadow: 1px 0 var(--border);
+}
+.hold-table th.col-name { background: #f8fafc; z-index: 3; }
+.hold-table tr:nth-child(even) td.col-name { background: #fafbfc; }
+.hold-table tr:hover td.col-name { background: #f1f5f9; }
+.hold-table .col-px .code-hint { display: block; font-size: 10px; }
 
 /* Generic Table (change items etc.) */
 table {
@@ -1520,7 +1539,7 @@ th {
 
   <div class="card section" id="copayer-section" hidden>
     <h2>跟投伙伴 · 独立核算</h2>
-    <p class="sub">跟投已计入 MiniQMT 总 NAV。当前权益按入金时固定比例分摊，后续入金不调整比例；与账户单位净值最大回撤不是同一口径。</p>
+    <p class="sub">跟投已计入国金总资产。当前权益按入金时固定比例分摊，后续入金不调整比例；与账户单位净值最大回撤不是同一口径。</p>
     <div class="copayer-grid" id="copayer-cards"></div>
   </div>
 
@@ -1532,8 +1551,8 @@ th {
 
   <div class="grid-2 section">
     <div class="card">
-      <h2>分项累计收益率</h2>
-      <p class="sub">相对单龙本金（总投入÷2）· 百分比</p>
+      <h2>各龙累计收益贡献</h2>
+      <p class="sub">按每天的净盈亏计算对账户单位净值的贡献，出入金不改变此前贡献。</p>
       <div class="tabs-wrap" id="ret-tabs"></div>
       <div id="chart-ret" class="chart"></div>
     </div>
@@ -1584,7 +1603,7 @@ th {
       <div id="hold-jz-table"></div>
     </div>
     <div class="card">
-      <h2>MiniQMT · 每日持仓明细</h2>
+      <h2>国金 · 每日持仓明细</h2>
       <p class="sub">日志/state 可得明细有限，最新日取自 state</p>
       <div class="tabs-wrap" id="hold-mq-tabs"></div>
       <div id="hold-mq-table"></div>
@@ -1598,13 +1617,13 @@ th {
       <div id="chg-jz" class="change-scroll"></div>
     </div>
     <div class="card">
-      <h2>MiniQMT · 持仓变动</h2>
+      <h2>国金 · 持仓变动</h2>
       <p class="sub">相邻交易日对比</p>
       <div id="chg-mq" class="change-scroll"></div>
     </div>
   </div>
 </main>
-<script src="double_dragon_data.js?v=1797583744994"></script>
+<script src="double_dragon_data.js?v=1797842209362427500"></script>
 <script>
 const DATA = window.DASHBOARD_DATA;
 if (typeof DATA === 'undefined' || !DATA) {
@@ -1615,7 +1634,7 @@ if (typeof DATA === 'undefined' || !DATA) {
 const PLATFORM_PANELS = [
   { key: 'junzhi', label: '君智', cardId: 'card-jz', chgId: 'chg-jz',
     holdTabsId: 'hold-jz-tabs', holdTableId: 'hold-jz-table' },
-  { key: 'miniqmt', label: 'MiniQMT', cardId: 'card-mq', chgId: 'chg-mq',
+  { key: 'miniqmt', label: '国金', cardId: 'card-mq', chgId: 'chg-mq',
     holdTabsId: 'hold-mq-tabs', holdTableId: 'hold-mq-table' },
 ];
 const PLATFORM_CHART_RENDERERS = [
@@ -1749,11 +1768,11 @@ function renderCopayers() {
     const shadowDaily = Number(cp.shadow_daily_pnl != null ? cp.shadow_daily_pnl : 0);
     const statusLabel = pending ? '待入金' : (inNav ? '已入金' : '已停用');
     const navNote = inNav
-      ? `已计入 MiniQMT 总 NAV · 入金日 ${joinDisp}`
+      ? `已计入国金总资产 · 入金日 ${joinDisp}`
       : (pending ? `计划入金日 ${joinDisp || '待定'} · 未计入总 NAV` : `入金日 ${joinDisp}`);
     return `<div class="copayer-card ${pending ? 'pending' : ''}">
       <div class="copayer-name">${cp.name || '跟投'}</div>
-      <span class="copayer-status">${statusLabel} · ${cp.platform === 'miniqmt' ? 'MiniQMT' : cp.platform}</span>
+      <span class="copayer-status">${statusLabel} · ${cp.platform === 'miniqmt' ? '国金' : cp.platform}</span>
       <div class="copayer-metrics">
         <div class="copayer-metric">
           <div class="label">计划本金</div>
@@ -1781,8 +1800,8 @@ function renderCopayers() {
         ${cp.note ? '<br>' + cp.note : ''}
         ${mqLast && inNav
           ? (cp.count_join_day_pnl
-            ? '<br>参照 MiniQMT 策略日收益独立滚算 · 起点为昨收 NAV+本金 · 入金当日计入影子盈亏'
-            : '<br>参照 MiniQMT 策略日收益独立滚算 · 本金在入金日作总 NAV 入金 · 入金当日影子日盈亏为 0')
+            ? '<br>参照国金策略日收益独立滚算 · 起点为昨收 NAV+本金 · 入金当日计入影子盈亏'
+            : '<br>参照国金策略日收益独立滚算 · 本金在入金日作总 NAV 入金 · 入金当日影子日盈亏为 0')
           : ''}
       </div>
     </div>`;
@@ -1827,11 +1846,7 @@ function renderSummary(elId, plat) {
   const epoch = last.strategy_start_date
     ? String(last.strategy_start_date).replace(/(\d{4})(\d{2})(\d{2})/, '$1-$2-$3')
     : (days[0] || {}).date_display;
-  const capitalHint = elId === 'card-jz' || last.capital_simplified
-    ? '累计收益相对总投入（首笔160万 · 6/12起200万）· 龙一/龙二日盈亏=持仓 sleeve 口径；账户日盈亏=收盘 NAV 较昨日变动；龙一累计=纯交易盈亏，龙二累计=纯交易盈亏+账户对账差额'
-    : '累计收益相对总投入 · 龙一/龙二日盈亏=持仓 sleeve 口径；账户日盈亏=收盘 NAV 较昨日变动；龙一累计=纯交易盈亏，龙二累计=纯交易盈亏+账户对账差额';
-  const orphanGap = 0;
-  const orphanFoot = '';
+  const capitalHint = '日盈亏已剔除出入金。累计盈亏按总投入计算，各龙贡献按单位净值计算。';
   const ipoFoot = Number(last.ipo_nav_delta) > 0
     ? (' · 打新冻结 ' + fmtMoneyPlain(last.ipo_nav_delta) + '（现金重分类，非亏损）')
     : '';
@@ -1848,16 +1863,21 @@ function renderSummary(elId, plat) {
     last.capital_outflow ? ('出金 ' + fmtMoney(last.capital_outflow)) : '',
   ].filter(Boolean).join(' · ');
   const feeM = (last.fee_note || '').match(/交易损耗\(税\+佣\)\s*¥\s*([\d,]+(?:\.\d{1,2})?)/);
-  const feeAmt = feeM ? feeM[1] : '';
+  const fees = last.fee_summary;
+  const amount = value => value.toLocaleString('zh-CN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const feeAmt = fees ? amount(fees.confirmed) : feeM ? feeM[1] : '';
   el.innerHTML = `
-    <h2>${plat.label}</h2>
-    <p class="sub">账号 ${plat.account} · 数据源 ${plat.source} · 共 ${days.length} 条记录</p>
+    <h2>${plat.label === 'JunzhiMiniQMT' ? '君智 MiniQMT' : plat.label}</h2>
+    <p class="sub">账号尾号 ${String(plat.account || '').slice(-4)} · 数据源 ${String(plat.source || '').split(':')[0]} · 共 ${days.length} 条记录</p>
     ${valuationNote}
-    <p class="sub">${capitalHint}${ipoFoot}${orphanFoot}${closeSrcFoot}${copEmbedded ? ' · 跟投已计入' : (copOverlay ? ' · 含跟投' : '')}</p>
+    <p class="sub">${capitalHint}${ipoFoot}${closeSrcFoot}${copEmbedded ? ' · 跟投已计入' : (copOverlay ? ' · 含跟投' : '')}</p>
     <div class="summary-top">
       <div class="summary-nav">
         <div class="nav-label">账户总资产 · ${last.date_display} · ${snapTag}${copEmbedded ? ' · 跟投已计入' : (copOverlay ? ' · 含跟投' : '')}</div>
         <div class="nav-value">${fmtMoneyPlain(navShow)}</div>
+        ${Number.isFinite(last.external_flow) && days.length > 1 ? `<div class="nav-flow">${last.external_flow
+          ? `当日净${last.external_flow > 0 ? '入' : '出'}金 ¥${amount(Math.abs(last.external_flow))} · 已从日盈亏剔除`
+          : '当日登记本金无变动'}</div>` : ''}
         <div class="nav-breakdown">
           <span>股票 ${fmtMoneyPlain(bk.stock)}</span>
           <span>ETF ${fmtMoneyPlain(bk.etf)}</span>
@@ -1869,7 +1889,7 @@ function renderSummary(elId, plat) {
       <div class="summary-metrics">
         <div class="summary-metric">
           <div class="metric-label">校正日盈亏</div>
-          <div class="metric-value ${clsDelta(dailyPnlShow)}">${fmtMoney(dailyPnlShow)}</div>
+          <div class="metric-value ${clsDelta(dailyPnlShow)}">${fmtMoneyDetail(dailyPnlShow)}</div>
           <div class="metric-sub ${clsDelta(dailyRetShow)}">${fmtPct(dailyRetShow)}</div>
         </div>
         <div class="summary-metric">
@@ -1883,7 +1903,7 @@ function renderSummary(elId, plat) {
           <div class="dragon-label"><span class="legend-dot" style="background:var(--d1)"></span>龙一市值</div>
           <div class="dragon-value">${fmtMoneyPlain(d1.mv)}</div>
           <div class="dragon-lines">
-            <div class="${clsDelta(d1.daily_pnl)}">日盈亏 ${fmtMoney(d1.daily_pnl)}</div>
+            <div class="${clsDelta(d1.daily_pnl)}">日盈亏 ${fmtMoneyDetail(d1.daily_pnl)}</div>
             <div class="${clsDelta(d1.cum_pnl)}">累计 ${fmtMoney(d1.cum_pnl)} · 贡献 <span class="${clsDelta(contribution.dragon1)}">${fmtPct(contribution.dragon1)}</span></div>
           </div>
         </div>
@@ -1891,16 +1911,16 @@ function renderSummary(elId, plat) {
           <div class="dragon-label"><span class="legend-dot" style="background:var(--d2)"></span>龙二市值</div>
           <div class="dragon-value">${fmtMoneyPlain(d2.mv)}</div>
           <div class="dragon-lines">
-            <div class="${clsDelta(d2.daily_pnl)}">日盈亏 ${fmtMoney(d2.daily_pnl)}</div>
+            <div class="${clsDelta(d2.daily_pnl)}">日盈亏 ${fmtMoneyDetail(d2.daily_pnl)}</div>
             <div class="${clsDelta(d2.cum_pnl)}">累计 ${fmtMoney(d2.cum_pnl)} · 贡献 <span class="${clsDelta(contribution.dragon2)}">${fmtPct(contribution.dragon2)}</span></div>
           </div>
         </div>
         ${hasD0 ? `
         <div class="summary-dragon d0">
-          <div class="dragon-label"><span class="legend-dot" style="background:var(--d0)"></span>龙零市值<span class="sub" style="margin-left:4px">74059·属龙一</span></div>
+          <div class="dragon-label"><span class="legend-dot" style="background:var(--d0)"></span>龙零市值<span class="sub" style="margin-left:4px">单列</span></div>
           <div class="dragon-value">${fmtMoneyPlain(d0.mv)}</div>
           <div class="dragon-lines">
-            <div class="${clsDelta(d0.daily_pnl)}">日盈亏 ${fmtMoney(d0.daily_pnl)}</div>
+            <div class="${clsDelta(d0.daily_pnl)}">日盈亏 ${fmtMoneyDetail(d0.daily_pnl)}</div>
             <div class="${clsDelta(d0.cum_pnl != null ? d0.cum_pnl : 0)}">累计 ${fmtMoney(d0.cum_pnl != null ? d0.cum_pnl : 0)}</div>
           </div>
         </div>` : ''}
@@ -1915,10 +1935,31 @@ function renderSummary(elId, plat) {
         <span class="foot-chip deposit"><b>出入金</b>${depItems.map(d => `<span class="dep-tag">${d}</span>`).join('')}</span>
       </div>` : ''}
       <div class="summary-foot summary-foot-end">
-        ${feeAmt ? `<span class="foot-chip fee"><b>交易损耗(税+佣)</b><span class="foot-val">¥${feeAmt}</span></span>` : ''}
+        ${feeAmt ? `<span class="foot-chip fee"><b>${fees ? '已核交易费' : '交易损耗(税+佣)'}</b><span class="foot-val">¥${feeAmt}</span></span>` : ''}
+        ${fees?.estimated > 0 ? `<span class="foot-chip"><b>累计暂估</b><span class="foot-val">¥${amount(fees.estimated)}</span></span>` : ''}
+        ${fees?.latest_estimated > 0 ? `<span class="foot-chip"><b>其中当日暂估费用</b><span class="foot-val">¥${amount(fees.latest_estimated)}</span></span>` : ''}
+        ${fees?.pending_days > 0 ? `<span class="foot-chip"><b>另有${Number(fees.pending_days)}天交易费待核</b></span>` : ''}
         ${last.passive_income_net != null && (last.passive_income_net != 0 || last.passive_income_count) ? `<span class="foot-chip passive"><b>股息红利(被动收入)</b><span class="foot-val">¥${fmtMoneyPlain(last.passive_income_net)}</span>${last.passive_income_count ? ` <span class="foot-sub">${last.passive_income_count}笔</span>` : ''}</span>` : ''}
       </div>
     </div>`;
+  const pending = days.filter(d => d.closing_position_gaps?.length).reverse();
+  if (pending.length) {
+    const review = document.createElement('details');
+    review.className = 'closing-gaps';
+    const label = document.createElement('summary');
+    label.textContent = (pending[0] === last ? '含末日，' : '历史') + pending.length + ' 天持仓与成交待核';
+    const body = document.createElement('div');
+    body.textContent = '差额为收盘持仓减去昨仓和当日净买入，未补作成交。涉及日期的分项盈亏待核。';
+    for (const day of pending) {
+      const row = document.createElement('div');
+      const gaps = day.closing_position_gaps.map(x =>
+        x.code + ' ' + (x.missing_delta > 0 ? '+' : '') + Number(x.missing_delta).toLocaleString('zh-CN'));
+      row.textContent = (day.date_display || day.date) + '　' + gaps.join('，');
+      body.appendChild(row);
+    }
+    review.append(label, body);
+    el.appendChild(review);
+  }
 }
 
 function dayTabOrder(days) {
@@ -1972,13 +2013,10 @@ function makeTabs(containerId, labels, onPick) {
       const prevBtn = document.createElement('button');
       prevBtn.type = 'button';
       prevBtn.className = 'tab-nav tab-nav-prev';
-      prevBtn.setAttribute('aria-label', '更早日期');
+      prevBtn.setAttribute('aria-label', '后一交易日');
       prevBtn.textContent = '‹';
-      prevBtn.disabled = windowStart <= 0;
-      prevBtn.onclick = () => {
-        windowStart = Math.max(0, windowStart - 1);
-        render();
-      };
+      prevBtn.disabled = activeIdx === 0;
+      prevBtn.onclick = () => pick(activeIdx - 1);
       box.appendChild(prevBtn);
     }
 
@@ -1998,20 +2036,18 @@ function makeTabs(containerId, labels, onPick) {
       const nextBtn = document.createElement('button');
       nextBtn.type = 'button';
       nextBtn.className = 'tab-nav tab-nav-next';
-      nextBtn.setAttribute('aria-label', '更晚日期');
+      nextBtn.setAttribute('aria-label', '前一交易日');
       nextBtn.textContent = '›';
-      nextBtn.disabled = windowEnd >= labels.length;
-      nextBtn.onclick = () => {
-        windowStart = Math.min(labels.length - TAB_WINDOW_MAX, windowStart + 1);
-        render();
-      };
+      nextBtn.disabled = activeIdx === labels.length - 1;
+      nextBtn.onclick = () => pick(activeIdx + 1);
       box.appendChild(nextBtn);
     }
 
     box.dataset.activeIdx = String(activeIdx);
     const activeBtn = strip.querySelector('.tab.active');
     if (activeBtn) {
-      activeBtn.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+      // 只移动日期条。初始化下方持仓表时保留页面和用户当前的纵向阅读位置。
+      strip.scrollLeft = Math.max(0, activeBtn.offsetLeft + activeBtn.offsetWidth - strip.clientWidth);
     }
   }
 
@@ -2841,7 +2877,7 @@ function chartNav() {
   };
   const jzMdd = toIdxMdd(jzMddRaw);
   const mqMdd = toIdxMdd(mqMddRaw);
-  // series 顺序：0君智NAV 1MiniQMT NAV 2君智累计 3MiniQMT累计 …
+  // series 顺序：0君智NAV 1国金 NAV 2君智累计 3国金累计 …
   const markers = [];
   const mddLabels = [];
   const pushMddMarks = (mdd, navSi, retSi, name, color, stroke, labelFill) => {
@@ -2873,7 +2909,7 @@ function chartNav() {
     });
   };
   pushMddMarks(jzMdd, 0, 2, '君智', '#14b8a6', '#0f766e', 'rgba(204,251,241,0.92)');
-  pushMddMarks(mqMdd, 1, 3, 'MiniQMT', '#c084fc', '#7c3aed', 'rgba(243,232,255,0.92)');
+  pushMddMarks(mqMdd, 1, 3, '国金', '#c084fc', '#7c3aed', 'rgba(243,232,255,0.92)');
   const benchColors = { '399101': '#64748b', '000300': '#0ea5e9', '000001': '#a8a29e', '399001': '#f59e0b' };
   // Default: only 沪深300 visible; 399101 / 上证 / 深成指 hidden
   const benchDefaultHidden = { '399101': true, '000001': true, '399001': true };
@@ -2914,20 +2950,20 @@ function chartNav() {
     mddLabels,
     series: [
       { name: '君智总资产', color: '#0f766e', values: jzNav, hidden: true },
-      { name: 'MiniQMT总资产', color: '#7c3aed', values: mqNav, hidden: true },
+      { name: '国金总资产', color: '#7c3aed', values: mqNav, hidden: true },
       { name: '君智单位净值收益', axis: 'y2', dash: true, color: '#14b8a6', values: jzCum },
-      { name: 'MiniQMT单位净值收益', axis: 'y2', dash: true, color: '#c084fc', values: mqCum },
+      { name: '国金单位净值收益', axis: 'y2', dash: true, color: '#c084fc', values: mqCum },
       ...benchSeries,
     ],
     extras: [
       { label: '君智总资产', values: jzNav, valueFmt: v => Number(v).toLocaleString('zh-CN', {maximumFractionDigits:0}) + ' 元' },
-      { label: 'MiniQMT总资产', values: mqNav, valueFmt: v => Number(v).toLocaleString('zh-CN', {maximumFractionDigits:0}) + ' 元' },
-      { label: '君智日盈亏', values: dates.map(d => jzBy[d]?.daily_pnl ?? null), valueFmt: v => (v >= 0 ? '+' : '') + Number(v).toLocaleString('zh-CN', {maximumFractionDigits:0}) + ' 元' },
-      { label: 'MiniQMT日盈亏', values: dates.map(d => mqBy[d]?.daily_pnl ?? null), valueFmt: v => (v >= 0 ? '+' : '') + Number(v).toLocaleString('zh-CN', {maximumFractionDigits:0}) + ' 元' },
+      { label: '国金总资产', values: mqNav, valueFmt: v => Number(v).toLocaleString('zh-CN', {maximumFractionDigits:0}) + ' 元' },
+      { label: '君智日盈亏', values: dates.map(d => jzBy[d]?.daily_pnl ?? null), valueFmt: v => fmtMoneyDetail(v) + ' 元' },
+      { label: '国金日盈亏', values: dates.map(d => mqBy[d]?.daily_pnl ?? null), valueFmt: v => fmtMoneyDetail(v) + ' 元' },
       { label: '君智累计盈亏', values: dates.map(d => jzBy[d]?.cum_pnl ?? null), valueFmt: v => (v >= 0 ? '+' : '') + Number(v).toLocaleString('zh-CN', {maximumFractionDigits:0}) + ' 元' },
-      { label: 'MiniQMT累计盈亏', values: dates.map(d => mqBy[d]?.cum_pnl ?? null), valueFmt: v => (v >= 0 ? '+' : '') + Number(v).toLocaleString('zh-CN', {maximumFractionDigits:0}) + ' 元' },
-      { label: '君智入出金', values: dates.map(d => jzBy[d]?.external_flow ?? null), valueFmt: v => Math.abs(v) < 1 ? '—' : ((v >= 0 ? '+' : '') + Number(v).toLocaleString('zh-CN', {maximumFractionDigits:0}) + ' 元') },
-      { label: 'MiniQMT入出金', values: dates.map(d => mqBy[d]?.external_flow ?? null), valueFmt: v => Math.abs(v) < 1 ? '—' : ((v >= 0 ? '+' : '') + Number(v).toLocaleString('zh-CN', {maximumFractionDigits:0}) + ' 元') },
+      { label: '国金累计盈亏', values: dates.map(d => mqBy[d]?.cum_pnl ?? null), valueFmt: v => (v >= 0 ? '+' : '') + Number(v).toLocaleString('zh-CN', {maximumFractionDigits:0}) + ' 元' },
+      { label: '君智入出金', values: dates.map(d => jzBy[d]?.external_flow ?? null), valueFmt: v => v ? fmtMoneyDetail(v) + ' 元' : '—' },
+      { label: '国金入出金', values: dates.map(d => mqBy[d]?.external_flow ?? null), valueFmt: v => v ? fmtMoneyDetail(v) + ' 元' : '—' },
       ...benchExtras,
     ],
   });
@@ -3094,7 +3130,7 @@ function barPnl(plat, title) {
 function lineRet(plat, title) {
   const s = platformSeries(plat);
   drawSvgChart('chart-ret', {
-    title: title + ' 累计收益率',
+    title: title + ' 累计收益贡献',
     labels: s.dates,
     yLabel: '%',
     yFmt: v => (v * 100).toFixed(2) + '%',
@@ -3356,7 +3392,7 @@ function renderHoldingsTable(containerId, plat, dayIdx) {
     html += `<tr>
       <td class="col-name"><b title="${title}${volHint}${costHint}">${title}</b><span class="code-hint">${h.code}</span></td>
       <td class="col-role"><span class="tag ${tag}" title="${h.role_label || ''}">${shortRoleLabel(h.role_label)}</span></td>
-      <td class="col-px num">${fmtPrice(h.entry_price)}</td>
+      <td class="col-px num">${h.entry_price > 0 ? fmtPrice(h.entry_price) : '待核'}${(day.trade_position_gaps || []).some(g => g.code === h.code) ? '<span class="code-hint">成交待核</span>' : ''}</td>
       <td class="col-px num">${fmtPrice(h.last_price)}</td>
       <td class="col-mv num">${fmtMoneyPlain(h.mv)}</td>
       <td class="col-pct num">${pct}</td>
@@ -3402,6 +3438,9 @@ function changeShowsRealized(row) {
 }
 function changeAmountHtml(row) {
   const bits = [];
+  if (row.realized_source === 'unconfirmed' && !row.trade_details_missing) {
+    bits.push('<span class="change-amount">减仓明细待核</span>');
+  }
   // 卖出金额优先(详尽到分, 不再缩为万元一位小数)
   if (row.sell_amount > 0 && row.sell_vol > 0) {
     const px = Number(row.sell_px || 0).toFixed(3);
@@ -3576,9 +3615,15 @@ function initPlatformTabs() {
 
 document.getElementById('meta').textContent =
   '生成时间 ' + DATA.generated_at +
-  ' · 日盈亏剔除入金；累计收益相对总投入本金 · 龙一=小市值+闲置ETF · 龙二=70742动量ETF';
+  ' · 龙一为小市值股票和闲置资金 ETF，龙二为四方和潮汐。';
 
 function boot() {
+  const status = document.getElementById('header-status');
+  const pending = PLATFORM_PANELS.some(p => DATA[p.key]?.days?.at(-1)?.fee_summary?.pending_days > 0);
+  if (status && pending) {
+    status.className = 'header-status pending';
+    status.innerHTML = '<span class="status-dot"></span><span class="status-text">费用待核</span>';
+  }
   PLATFORM_PANELS.forEach(p => renderSummary(p.cardId, DATA[p.key]));
   renderCopayers();
   chartNav();
